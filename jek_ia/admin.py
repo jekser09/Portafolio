@@ -1,3 +1,4 @@
-from django.contrib import admin
+"""Configuración de Django Admin para jek_ia.
 
-# Register your models here.
+La aplicación ``jek_ia`` no registra modelos propios en el panel administrativo.
+"""

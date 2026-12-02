@@ -38,7 +38,7 @@ def chat_message_view(request: HttpRequest) -> JsonResponse:
     """
     try:
         payload = json.loads(request.body or b"{}")
-    except (json.JSONDecodeError, UnicodeDecodeError):
+    except json.JSONDecodeError, UnicodeDecodeError:
         return JsonResponse(
             {"error": "El cuerpo de la petición no es un JSON válido."},
             status=HTTPStatus.BAD_REQUEST,

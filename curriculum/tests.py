@@ -9,7 +9,8 @@ from datetime import date
 
 from django.core.exceptions import ValidationError
 from django.db.utils import IntegrityError
-from django.test import TestCase
+from django.test import TestCase, override_settings
+from django.urls import reverse
 
 from .models import (
     Education,
@@ -196,9 +197,13 @@ class CurriculumSelectorsTest(TestCase):
             phone="302 464 9697",
         )
         self.category = SkillCategory.objects.create(name="Backend", order=1)
-        self.skill = Skill.objects.create(category=self.category, name="Python", order=1)
+        self.skill = Skill.objects.create(
+            category=self.category, name="Python", order=1
+        )
 
-    def test_list_visible_experiences_excludes_hidden_and_prefetches_highlights(self) -> None:
+    def test_list_visible_experiences_excludes_hidden_and_prefetches_highlights(
+        self,
+    ) -> None:
         """Verifica filtro de visibilidad y prefetch_related sin consultas N+1."""
         exp_visible = Experience.objects.create(
             company="PACOS",
@@ -314,7 +319,9 @@ class CurriculumServicesTest(TestCase):
             phone="302 464 9697",
         )
         self.category = SkillCategory.objects.create(name="Backend", order=1)
-        self.skill = Skill.objects.create(category=self.category, name="Python", order=1)
+        self.skill = Skill.objects.create(
+            category=self.category, name="Python", order=1
+        )
         self.experience = Experience.objects.create(
             company="PRODUCTOS LÁCTEOS PACOS",
             role="Desarrollador de Software",
@@ -351,16 +358,22 @@ class CurriculumServicesTest(TestCase):
         payload = build_full_cv_payload()
 
         self.assertIn("profile", payload)
-        self.assertEqual(payload["profile"]["full_name"], "Johand Esteban Castro Rodríguez")
+        self.assertEqual(
+            payload["profile"]["full_name"], "Johand Esteban Castro Rodríguez"
+        )
 
         self.assertIn("skills_by_category", payload)
         self.assertEqual(len(payload["skills_by_category"]), 1)
         self.assertEqual(payload["skills_by_category"][0]["name"], "Backend")
-        self.assertEqual(payload["skills_by_category"][0]["skills"][0]["name"], "Python")
+        self.assertEqual(
+            payload["skills_by_category"][0]["skills"][0]["name"], "Python"
+        )
 
         self.assertIn("experiences", payload)
         self.assertEqual(len(payload["experiences"]), 1)
-        self.assertEqual(payload["experiences"][0]["company"], "PRODUCTOS LÁCTEOS PACOS")
+        self.assertEqual(
+            payload["experiences"][0]["company"], "PRODUCTOS LÁCTEOS PACOS"
+        )
         self.assertEqual(len(payload["experiences"][0]["highlights"]), 1)
         self.assertEqual(
             payload["experiences"][0]["highlights"][0]["description"],
@@ -429,3 +442,23 @@ class CurriculumServicesTest(TestCase):
         self.assertEqual(filtered["references"], [])
 
 
+@override_settings(
+    STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {
+            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
+        },
+    }
+)
+class RootRedirectViewTests(TestCase):
+    """Pruebas de integración para la redirección de la ruta raíz del sitio."""
+
+    def test_root_url_redirects_to_cv_detail(self) -> None:
+        """Verifica que GET / redirija (302) hacia /CV/ con destino 200 OK."""
+        response = self.client.get(reverse("home"))
+        self.assertRedirects(
+            response,
+            reverse("curriculum:cv_detail"),
+            status_code=302,
+            target_status_code=200,
+        )

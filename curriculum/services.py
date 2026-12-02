@@ -205,7 +205,9 @@ def filter_cv_payload_by_selection(
     else:
         exp_id_set = set(selected_experience_ids)
         filtered["experiences"] = [
-            exp for exp in full_payload.get("experiences", []) if exp["id"] in exp_id_set
+            exp
+            for exp in full_payload.get("experiences", [])
+            if exp["id"] in exp_id_set
         ]
 
     # Filtrar categorías y habilidades

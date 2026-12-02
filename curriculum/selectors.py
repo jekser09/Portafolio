@@ -45,10 +45,14 @@ def list_skill_categories_with_skills() -> QuerySet[SkillCategory]:
         "skills",
         queryset=Skill.objects.order_by("order", "name"),
     )
-    return SkillCategory.objects.prefetch_related(skills_prefetch).order_by("order", "name")
+    return SkillCategory.objects.prefetch_related(skills_prefetch).order_by(
+        "order", "name"
+    )
 
 
-def _list_experiences_with_highlights(*, only_pdf: bool = False) -> QuerySet[Experience]:
+def _list_experiences_with_highlights(
+    *, only_pdf: bool = False
+) -> QuerySet[Experience]:
     """Construye el QuerySet de experiencias visibles con logros pre-cargados."""
     highlights_prefetch = Prefetch(
         "highlights",

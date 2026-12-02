@@ -11,3 +11,6 @@ dependencies = [
     "ruff>=0.17.6",
     "whitenoise[brotli]>=6.12.0",
 ]
+
+[tool.ruff]
+extend-exclude = ["*/migrations/*"]

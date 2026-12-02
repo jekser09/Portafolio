@@ -2,6 +2,7 @@
 URL configuration for portafolio project.
 
 Prefijos de rutas por app:
+- /         -> Redirección hacia /CV/ (portafolio principal)
 - /chat/    -> jek_ia
 - /CV/      -> curriculum
 - /prodep/  -> proyectos
@@ -11,8 +12,14 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
+from django.views.generic import RedirectView
 
 urlpatterns = [
+    path(
+        "",
+        RedirectView.as_view(pattern_name="proyectos:catalog", permanent=False),
+        name="home",
+    ),
     path("admin/", admin.site.urls),
     path("chat/", include("jek_ia.urls")),
     path("CV/", include("curriculum.urls")),

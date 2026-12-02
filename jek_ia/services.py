@@ -95,9 +95,7 @@ def _build_experience_section(experiences: list[Any]) -> list[str]:
 
     lines = ["## Experiencia Laboral"]
     for exp in experiences:
-        lines.append(
-            f"- {exp.role} en {exp.company} ({format_experience_period(exp)})"
-        )
+        lines.append(f"- {exp.role} en {exp.company} ({format_experience_period(exp)})")
         for highlight in exp.highlights.all():
             description = _clean(highlight.description)
             if description:

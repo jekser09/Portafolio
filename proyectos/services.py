@@ -111,9 +111,7 @@ def _extract_header_values(headers: Mapping[str, Any], header_name: str) -> list
 
     target_lower = header_name.lower()
     return [
-        str(value)
-        for key, value in headers.items()
-        if str(key).lower() == target_lower
+        str(value) for key, value in headers.items() if str(key).lower() == target_lower
     ]
 
 
@@ -129,9 +127,7 @@ def _csp_source_allows_origin(
     if normalized == "*":
         return True
     if normalized == "'self'":
-        return bool(
-            viewer_origin and target_origin and viewer_origin == target_origin
-        )
+        return bool(viewer_origin and target_origin and viewer_origin == target_origin)
 
     if not viewer_origin:
         return False
@@ -315,10 +311,10 @@ def check_url_iframe_embeddable(
         if err.code in _HEAD_FALLBACK_STATUS_CODES:
             try:
                 return _probe("GET")
-            except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+            except urllib.error.URLError, TimeoutError, OSError, ValueError:
                 return False
         return False
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+    except urllib.error.URLError, TimeoutError, OSError, ValueError:
         return False
 
 
