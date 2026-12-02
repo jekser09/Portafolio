@@ -245,6 +245,46 @@ if ("IntersectionObserver" in window) {
 }
 
 /**
+ * Activa la portada editorial con el título si falla la carga de la imagen previa.
+ * @param {HTMLImageElement} imgElement
+ */
+function activatePreviewImageFallback(imgElement) {
+  const card = imgElement.closest("[data-project-card]");
+  if (!card) {
+    return;
+  }
+
+  imgElement.classList.add("hidden");
+
+  const fallbackCover = card.querySelector("[data-preview-fallback]");
+  if (fallbackCover) {
+    fallbackCover.classList.remove("hidden");
+    fallbackCover.classList.add("flex");
+    fallbackCover.removeAttribute("aria-hidden");
+  }
+
+  const bodyTitle = card.querySelector("[data-card-body-title]");
+  if (bodyTitle) {
+    bodyTitle.classList.add("hidden");
+  }
+}
+
+const previewImages = Array.from(document.querySelectorAll("[data-preview-image]"));
+for (const imgEl of previewImages) {
+  imgEl.addEventListener(
+    "error",
+    () => {
+      activatePreviewImageFallback(imgEl);
+    },
+    { once: true }
+  );
+
+  if (imgEl.complete && imgEl.naturalWidth === 0) {
+    activatePreviewImageFallback(imgEl);
+  }
+}
+
+/**
  * Escapa caracteres HTML especiales para prevenir inyección XSS al renderizar Markdown.
  * @param {string} rawText
  * @returns {string}

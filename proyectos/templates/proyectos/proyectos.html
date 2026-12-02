@@ -153,7 +153,16 @@
 
                 <!-- Viewport de previsualización -->
                 <div class="relative aspect-video w-full overflow-hidden bg-slate-100 dark:bg-[#0B1118] border-b border-slate-200 dark:border-[#1E2D3D]">
-                    {% if project.can_embed_preview %}
+                    {% if project.has_available_preview_image %}
+                    <img
+                        data-preview-image
+                        src="{{ project.preview_image.url }}"
+                        alt="Vista previa de {{ project.title }}"
+                        loading="lazy"
+                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    >
+                    {% include "proyectos/partials/project_title_cover.html" with is_fallback=True %}
+                    {% elif project.can_embed_preview %}
                     <div data-iframe-loader class="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center bg-slate-100 dark:bg-[#0B1118]">
                         <span class="w-7 h-7 rounded-full border-2 border-[#22A6BF]/30 border-t-[#22A6BF] animate-spin" aria-hidden="true"></span>
                         <span class="font-mono text-[11px] text-slate-500 dark:text-[#94A3B8]">
@@ -168,55 +177,19 @@
                         loading="lazy"
                         class="relative z-10 w-[400%] h-[400%] origin-top-left scale-25 pointer-events-none border-0 opacity-0 transition-opacity duration-500 bg-white"
                     ></iframe>
-                    {% elif project.preview_image %}
-                    <img
-                        src="{{ project.preview_image.url }}"
-                        alt="Vista previa de {{ project.title }}"
-                        loading="lazy"
-                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    >
                     {% else %}
-                    <div class="h-full w-full p-5 flex flex-col justify-between bg-gradient-to-br from-slate-50 via-white to-cyan-50/60 dark:from-[#0B1118] dark:via-[#131C26] dark:to-[#0B1118] group-hover:scale-[1.02] transition-transform duration-500">
-                        <div class="flex items-start justify-between gap-3">
-                            <span class="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-widest text-[#22A6BF]">
-                                {% if project.project_type == "API" %}
-                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                                <span>Blueprint API // Zero-Exposure</span>
-                                {% elif project.project_type == "DESKTOP" %}
-                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-                                <span>Aplicación Desktop // Release</span>
-                                {% else %}
-                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9"/></svg>
-                                <span>Entorno Web // Ficha Técnica</span>
-                                {% endif %}
-                            </span>
-                            <span class="font-mono text-[10px] text-slate-400 dark:text-[#94A3B8]">
-                                /{{ project.slug }}
-                            </span>
-                        </div>
-
-                        <div class="space-y-1.5">
-                            <p class="font-mono text-xs text-slate-500 dark:text-[#94A3B8]">
-                                {{ project.get_project_type_display }}
-                            </p>
-                            <div class="flex flex-wrap gap-1.5">
-                                {% for skill in project.skills.all|slice:":4" %}
-                                <span class="px-2 py-0.5 rounded-md border border-slate-200 dark:border-[#1E2D3D] bg-white/80 dark:bg-[#0B1118]/80 font-mono text-[10px] text-slate-700 dark:text-[#F1F5F9]">
-                                    {{ skill.name }}
-                                </span>
-                                {% endfor %}
-                            </div>
-                        </div>
-                    </div>
+                    {% include "proyectos/partials/project_title_cover.html" with is_fallback=False %}
                     {% endif %}
                 </div>
 
                 <!-- Cuerpo de la tarjeta -->
                 <div class="p-6 flex flex-col flex-grow gap-4">
                     <div class="space-y-2">
-                        <h2 class="font-heading text-xl font-bold text-slate-900 dark:text-[#F1F5F9] group-hover:text-[#22A6BF] transition-colors">
+                        {% if project.has_available_preview_image or project.can_embed_preview %}
+                        <h2 data-card-body-title class="font-heading text-xl font-bold text-slate-900 dark:text-[#F1F5F9] group-hover:text-[#22A6BF] transition-colors">
                             {{ project.title }}
                         </h2>
+                        {% endif %}
                         <p class="text-sm leading-relaxed text-slate-600 dark:text-[#94A3B8] text-justify">
                             {{ project.short_description }}
                         </p>

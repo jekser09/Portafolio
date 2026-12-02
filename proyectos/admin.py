@@ -6,11 +6,14 @@ técnicos con selector horizontal de stack tecnológico, búsqueda y control de
 visibilidad/prioridad.
 """
 
-from typing import ClassVar
+from typing import Any, ClassVar
 
-from django.contrib import admin
+from django.contrib import admin, messages
+from django.db.models import QuerySet
+from django.http import HttpRequest
 
-from .models import Project, ProjectCategory
+from .models import Project, ProjectCategory, ProjectType
+from .services import check_url_iframe_embeddable
 
 
 @admin.register(ProjectCategory)
@@ -55,6 +58,7 @@ class ProjectAdmin(admin.ModelAdmin):
     )
     prepopulated_fields: ClassVar[dict[str, tuple[str, ...]]] = {"slug": ("title",)}
     filter_horizontal = ("skills",)
+    actions = ("recheck_iframe_embeddability",)
     fieldsets = (
         (
             "Identidad y Clasificación Funcional",
@@ -76,7 +80,7 @@ class ProjectAdmin(admin.ModelAdmin):
         (
             "Despliegue, Vista Previa y Repositorio",
             {
-                "fields": ("live_url", "preview_image", "repo_url"),
+                "fields": ("live_url", "is_embeddable", "preview_image", "repo_url"),
             },
         ),
         (
@@ -86,6 +90,82 @@ class ProjectAdmin(admin.ModelAdmin):
             },
         ),
     )
+
+    def save_model(
+        self,
+        request: HttpRequest,
+        obj: Project,
+        form: Any,
+        change: bool,
+    ) -> None:
+        """Verifica automáticamente si la URL web permite iframe cuando no se fuerza manualmente."""
+        changed_fields = set(getattr(form, "changed_data", ()))
+        should_probe = (
+            obj.project_type == ProjectType.WEB
+            and bool(obj.live_url and obj.live_url.strip())
+            and (
+                not change
+                or "live_url" in changed_fields
+                or "project_type" in changed_fields
+            )
+            and "is_embeddable" not in changed_fields
+        )
+        if should_probe:
+            viewer_origin = f"{request.scheme}://{request.get_host()}"
+            obj.is_embeddable = check_url_iframe_embeddable(
+                obj.live_url,
+                viewer_origin=viewer_origin,
+            )
+            if obj.is_embeddable:
+                self.message_user(
+                    request,
+                    f"Vista previa en iframe verificada y habilitada para «{obj.title}».",
+                    level=messages.INFO,
+                )
+            else:
+                self.message_user(
+                    request,
+                    (
+                        f"La URL de «{obj.title}» bloquea embebido en iframe "
+                        "(X-Frame-Options/CSP) o no respondió; se mostrará la portada "
+                        "editorial salvo que subas una imagen previa."
+                    ),
+                    level=messages.WARNING,
+                )
+        super().save_model(request, obj, form, change)
+
+    @admin.action(description="Re-verificar soporte de iframe (X-Frame-Options / CSP)")
+    def recheck_iframe_embeddability(
+        self,
+        request: HttpRequest,
+        queryset: QuerySet[Project],
+    ) -> None:
+        """Re-evalúa las cabeceras HTTP de los proyectos WEB seleccionados."""
+        viewer_origin = f"{request.scheme}://{request.get_host()}"
+        checked_count = 0
+        embeddable_count = 0
+
+        for project in queryset:
+            if project.project_type != ProjectType.WEB or not project.live_url.strip():
+                continue
+            project.is_embeddable = check_url_iframe_embeddable(
+                project.live_url,
+                viewer_origin=viewer_origin,
+            )
+            project.save(update_fields=["is_embeddable", "updated_at"])
+            checked_count += 1
+            if project.is_embeddable:
+                embeddable_count += 1
+
+        blocked_count = checked_count - embeddable_count
+        self.message_user(
+            request,
+            (
+                f"Verificados {checked_count} proyectos WEB: "
+                f"{embeddable_count} permiten iframe, {blocked_count} bloqueados o inaccesibles."
+            ),
+            level=messages.INFO,
+        )
 
     @admin.display(boolean=True, description="Preview Iframe")
     def has_live_preview(self, obj: Project) -> bool:

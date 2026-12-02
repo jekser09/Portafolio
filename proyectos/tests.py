@@ -8,7 +8,11 @@ privados, documentación técnica Markdown/PDF) y asociación M2M con Skill.
 
 import json
 import re
+import socket
 import tempfile
+import urllib.error
+from typing import Self
+from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
@@ -23,9 +27,26 @@ from .selectors import (
 )
 from .services import (
     build_projects_catalog_payload,
+    check_url_iframe_embeddable,
+    evaluate_iframe_headers,
     filter_projects_payload,
     resolve_project_cta_label,
 )
+
+_MINIMAL_GIF_BYTES = (
+    b"GIF89a\x01\x00\x01\x00\x80\x00\x00\xff\xff\xff\x00\x00\x00"
+    b"!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01"
+    b"\x00\x00\x02\x02D\x01\x00;"
+)
+
+
+def _build_test_preview_image(filename: str = "preview.gif") -> SimpleUploadedFile:
+    """Genera una imagen GIF válida mínima de 1x1 para pruebas de ImageField."""
+    return SimpleUploadedFile(
+        filename,
+        _MINIMAL_GIF_BYTES,
+        content_type="image/gif",
+    )
 
 
 class ProjectCategoryModelTests(TestCase):
@@ -95,6 +116,57 @@ class ProjectModelTests(TestCase):
 
         self.assertFalse(web_no_live_public_repo.can_embed_preview)
         self.assertTrue(web_no_live_public_repo.has_public_repo)
+
+    def test_web_project_with_preview_image_disables_iframe_embed(self) -> None:
+        """Garantiza que una imagen previa cargada priorice sobre el iframe WEB."""
+        with (
+            tempfile.TemporaryDirectory() as temp_media_dir,
+            override_settings(MEDIA_ROOT=temp_media_dir),
+        ):
+            project = Project.objects.create(
+                title="Portal Web con Captura",
+                category=self.category_rag,
+                project_type=ProjectType.WEB,
+                short_description="Aplicación web con captura personalizada.",
+                live_url="https://rag.tudominio.com",
+                preview_image=_build_test_preview_image(),
+            )
+
+            self.assertFalse(project.can_embed_preview)
+            self.assertTrue(bool(project.preview_image))
+
+    def test_missing_preview_image_file_on_disk_marks_preview_unavailable(
+        self,
+    ) -> None:
+        """Verifica que un archivo ausente en disco desactive la imagen y habilite iframe."""
+        with (
+            tempfile.TemporaryDirectory() as temp_media_dir,
+            override_settings(MEDIA_ROOT=temp_media_dir),
+        ):
+            project = Project.objects.create(
+                title="Portal Web con Imagen Perdida",
+                category=self.category_rag,
+                project_type=ProjectType.WEB,
+                short_description="Proyecto con referencia rota en disco.",
+                live_url="https://rag.tudominio.com",
+                preview_image="projects/previews/inexistente.png",
+            )
+
+            self.assertFalse(project.has_available_preview_image)
+            self.assertTrue(project.can_embed_preview)
+
+    def test_non_embeddable_web_project_disables_iframe_preview(self) -> None:
+        """Garantiza que un proyecto WEB con is_embeddable=False desactive iframe."""
+        project = Project.objects.create(
+            title="Web con Cabecera Restrictiva",
+            category=self.category_rag,
+            project_type=ProjectType.WEB,
+            short_description="Aplicación externa con X-Frame-Options DENY.",
+            live_url="https://app-bloqueada.com",
+            is_embeddable=False,
+        )
+
+        self.assertFalse(project.can_embed_preview)
 
     def test_api_and_desktop_projects_disable_iframe_and_detect_technical_docs(
         self,
@@ -378,6 +450,127 @@ class ProjectServicesTests(TestCase):
         by_desktop = filter_projects_payload(payload, project_type=ProjectType.DESKTOP)
         self.assertEqual([item["title"] for item in by_desktop], ["POS Facturación"])
 
+    def test_evaluate_iframe_headers_handles_xfo_and_csp_precedence(self) -> None:
+        """Valida X-Frame-Options, CSP frame-ancestors y precedencia CSP3."""
+        target = "https://app.ejemplo.com"
+        viewer = "https://miportafolio.com"
+
+        self.assertFalse(
+            evaluate_iframe_headers(
+                {"X-Frame-Options": "DENY"},
+                target,
+                viewer_origin=viewer,
+            )
+        )
+        self.assertFalse(
+            evaluate_iframe_headers(
+                {"X-Frame-Options": "SAMEORIGIN"},
+                target,
+                viewer_origin=viewer,
+            )
+        )
+        self.assertTrue(
+            evaluate_iframe_headers(
+                {"X-Frame-Options": "SAMEORIGIN"},
+                target,
+                viewer_origin=target,
+            )
+        )
+        self.assertFalse(
+            evaluate_iframe_headers(
+                {"Content-Security-Policy": "frame-ancestors 'none'"},
+                target,
+                viewer_origin=viewer,
+            )
+        )
+        self.assertTrue(
+            evaluate_iframe_headers(
+                {"Content-Security-Policy": "frame-ancestors *"},
+                target,
+                viewer_origin=viewer,
+            )
+        )
+        self.assertTrue(
+            evaluate_iframe_headers(
+                {
+                    "X-Frame-Options": "DENY",
+                    "Content-Security-Policy": f"frame-ancestors {viewer}",
+                },
+                target,
+                viewer_origin=viewer,
+            )
+        )
+        self.assertTrue(
+            evaluate_iframe_headers(
+                {},
+                target,
+                viewer_origin=viewer,
+            )
+        )
+
+    def test_check_url_iframe_embeddable_blocks_private_ips_and_handles_head_fallback(
+        self,
+    ) -> None:
+        """Verifica bloqueo SSRF de IPs locales y fallback HEAD 405 -> GET."""
+        with patch("proyectos.services.urllib.request.build_opener") as mock_opener:
+            self.assertFalse(check_url_iframe_embeddable("http://127.0.0.1:8000"))
+            mock_opener.assert_not_called()
+
+        methods_called: list[str] = []
+
+        class _FakeResponse:
+            def __init__(self) -> None:
+                self.headers = {"X-Frame-Options": "DENY"}
+
+            def geturl(self) -> str:
+                return "https://publico.ejemplo.com"
+
+            def __enter__(self) -> Self:
+                return self
+
+            def __exit__(self, *_args: object) -> None:
+                return None
+
+        class _FakeOpener:
+            def open(self, request: object, timeout: float = 4.0) -> _FakeResponse:
+                method = request.get_method()
+                methods_called.append(method)
+                if method == "HEAD":
+                    raise urllib.error.HTTPError(
+                        url="https://publico.ejemplo.com",
+                        code=405,
+                        msg="Method Not Allowed",
+                        hdrs={},
+                        fp=None,
+                    )
+                return _FakeResponse()
+
+        with (
+            patch(
+                "proyectos.services.socket.getaddrinfo",
+                return_value=[
+                    (
+                        socket.AF_INET,
+                        socket.SOCK_STREAM,
+                        socket.IPPROTO_TCP,
+                        "",
+                        ("93.184.216.34", 443),
+                    )
+                ],
+            ),
+            patch(
+                "proyectos.services.urllib.request.build_opener",
+                return_value=_FakeOpener(),
+            ),
+        ):
+            result = check_url_iframe_embeddable(
+                "https://publico.ejemplo.com",
+                viewer_origin="https://miportafolio.com",
+            )
+
+        self.assertFalse(result)
+        self.assertEqual(methods_called, ["HEAD", "GET"])
+
 
 @override_settings(
     STORAGES={
@@ -494,3 +687,98 @@ class ProjectCatalogViewTests(TestCase):
             ["Proyecto Público"],
         )
         self.assertNotIn("Rust", json.dumps(embedded_payload))
+
+    def test_catalog_view_prioritizes_preview_image_over_web_iframe(self) -> None:
+        """Verifica que /prodep/ renderice preview_image en lugar del iframe WEB."""
+        cat_rag = ProjectCategory.objects.create(name="RAG", order=1)
+
+        with (
+            tempfile.TemporaryDirectory() as temp_media_dir,
+            override_settings(MEDIA_ROOT=temp_media_dir),
+        ):
+            project = Project.objects.create(
+                title="Web con Imagen Prioritaria",
+                category=cat_rag,
+                project_type=ProjectType.WEB,
+                short_description="Proyecto web con captura de respaldo.",
+                live_url="https://web-con-imagen.tudominio.com",
+                preview_image=_build_test_preview_image("web-prioritaria.gif"),
+                is_visible=True,
+            )
+
+            response = self.client.get("/prodep/")
+
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, "<img")
+            self.assertContains(response, f'src="{project.preview_image.url}"')
+            self.assertContains(
+                response,
+                'href="https://web-con-imagen.tudominio.com"',
+            )
+            self.assertNotContains(response, "data-preview-iframe")
+            self.assertNotContains(
+                response,
+                'data-src="https://web-con-imagen.tudominio.com"',
+            )
+
+    def test_catalog_view_renders_title_in_viewport_when_no_visual_preview_available(
+        self,
+    ) -> None:
+        """Valida portada con título en viewport sin duplicar data-card-body-title."""
+        cat_pos = ProjectCategory.objects.create(name="POS", order=1)
+
+        with (
+            tempfile.TemporaryDirectory() as temp_media_dir,
+            override_settings(MEDIA_ROOT=temp_media_dir),
+        ):
+            Project.objects.create(
+                title="POS Escritorio Sin Imagen",
+                category=cat_pos,
+                project_type=ProjectType.DESKTOP,
+                short_description="Cliente desktop sin captura ni iframe.",
+                live_url="",
+                is_visible=True,
+                order=1,
+            )
+            Project.objects.create(
+                title="POS Con Captura",
+                category=cat_pos,
+                project_type=ProjectType.DESKTOP,
+                short_description="Cliente desktop con captura válida.",
+                preview_image=_build_test_preview_image("con-imagen.gif"),
+                is_visible=True,
+                order=2,
+            )
+
+            response = self.client.get("/prodep/")
+
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, "data-title-cover")
+            self.assertContains(response, "data-preview-image")
+            self.assertContains(response, "data-preview-fallback")
+            self.assertContains(response, "data-card-body-title", count=1)
+
+    def test_catalog_view_uses_title_cover_when_web_project_is_not_embeddable(
+        self,
+    ) -> None:
+        """Verifica que /prodep/ muestre data-title-cover si is_embeddable=False."""
+        cat_rag = ProjectCategory.objects.create(name="RAG", order=1)
+
+        Project.objects.create(
+            title="Web Bloqueada Por Cabeceras",
+            category=cat_rag,
+            project_type=ProjectType.WEB,
+            short_description="Proyecto web que prohíbe iframe.",
+            live_url="https://app-bloqueada.com",
+            is_embeddable=False,
+            is_visible=True,
+        )
+
+        response = self.client.get("/prodep/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "data-title-cover")
+        self.assertContains(response, 'href="https://app-bloqueada.com"')
+        self.assertNotContains(response, "data-preview-iframe")
+        self.assertNotContains(response, 'data-src="https://app-bloqueada.com"')
+        self.assertNotContains(response, "data-card-body-title")

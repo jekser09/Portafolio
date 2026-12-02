@@ -87,6 +87,7 @@ class Project(TimeStampedModel):
         detailed_description: Documentación técnica o guía de uso en Markdown.
         documentation_pdf: Archivo PDF opcional con contrato o guía técnica.
         live_url: URL desplegada (subdominio VPS o enlace de release).
+        is_embeddable: Indica si la URL permite ser embebida en un iframe.
         preview_image: Captura o diagrama opcional para Desktop / API.
         repo_url: URL del repositorio público (si está vacío se asume privado).
         skills: Habilidades/tecnologías de Curriculum asociadas al stack.
@@ -143,6 +144,11 @@ class Project(TimeStampedModel):
         verbose_name="URL del proyecto desplegado",
         help_text="URL pública o subdominio del VPS (alimenta el enlace directo y el iframe de previsualización).",
     )
+    is_embeddable = models.BooleanField(
+        default=True,
+        verbose_name="¿Permite vista previa en iframe?",
+        help_text="Se verifica automáticamente al guardar desde el Admin según X-Frame-Options y CSP (frame-ancestors). Si está desactivado y no hay imagen previa, se muestra la portada editorial.",
+    )
     preview_image = models.ImageField(
         upload_to="projects/previews/",
         blank=True,
@@ -187,12 +193,24 @@ class Project(TimeStampedModel):
         return bool(self.repo_url and self.repo_url.strip())
 
     @property
+    def has_available_preview_image(self) -> bool:
+        """Indica si el proyecto tiene una imagen previa asignada y existente en almacenamiento."""
+        if not self.preview_image or not self.preview_image.name:
+            return False
+        try:
+            return bool(self.preview_image.storage.exists(self.preview_image.name))
+        except OSError:
+            return False
+
+    @property
     def can_embed_preview(self) -> bool:
-        """Indica si el proyecto web dispone de URL activa para previsualización en iframe."""
+        """Indica si el proyecto web debe renderizar vista previa en iframe."""
         return bool(
             self.project_type == ProjectType.WEB
+            and self.is_embeddable
             and self.live_url
             and self.live_url.strip()
+            and not self.has_available_preview_image
         )
 
     @property
