@@ -1,0 +1,78 @@
+<div
+    id="jek-ia-chat-widget"
+    data-history-url="{% url 'jek_ia:history' %}"
+    data-message-url="{% url 'jek_ia:message' %}"
+    data-reset-url="{% url 'jek_ia:reset' %}"
+    class="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 flex flex-col items-end gap-3"
+>
+    <!-- Panel de conversación -->
+    <section
+        id="jek-ia-chat-panel"
+        role="dialog"
+        aria-label="Asistente de IA del portafolio"
+        class="hidden w-[calc(100vw-2rem)] sm:w-[390px] max-h-[min(78vh,560px)] flex-col overflow-hidden rounded-2xl border border-slate-200 dark:border-[#1E2D3D] bg-white dark:bg-[#131C26] shadow-2xl"
+    >
+        <header class="px-4 py-3 border-b border-slate-200 dark:border-[#1E2D3D] bg-slate-50 dark:bg-[#0B1118] flex items-center justify-between gap-3">
+            <div class="min-w-0 space-y-0.5">
+                <p class="font-mono text-xs font-semibold tracking-wider text-slate-900 dark:text-[#F1F5F9]">
+                    JEK <span class="text-[#22A6BF]">//</span> ASISTENTE IA
+                </p>
+                <p class="font-mono text-[10px] text-slate-500 dark:text-[#94A3B8]">
+                    Hoja de Vida &amp; Proyectos
+                </p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button id="jek-ia-reset-btn" type="button" aria-label="Reiniciar conversación" title="Reiniciar conversación" class="p-2 rounded-lg border border-slate-200 dark:border-[#1E2D3D] bg-white dark:bg-[#131C26] text-slate-500 dark:text-[#94A3B8] hover:border-[#22A6BF] hover:text-[#22A6BF] transition-colors cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h5M20 20v-5h-5M5.6 15A8 8 0 0018.4 9M18.4 9A8 8 0 005.6 15"/></svg>
+                </button>
+                <button id="jek-ia-close-btn" type="button" aria-label="Cerrar asistente" title="Cerrar" class="p-2 rounded-lg border border-slate-200 dark:border-[#1E2D3D] bg-white dark:bg-[#131C26] text-slate-500 dark:text-[#94A3B8] hover:border-[#22A6BF] hover:text-[#22A6BF] transition-colors cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+        </header>
+
+        <div id="jek-ia-messages" role="log" aria-live="polite" class="flex-1 min-h-[180px] overflow-y-auto p-4 space-y-3 text-sm leading-relaxed">
+            <div id="jek-ia-welcome" class="space-y-3">
+                <p class="text-slate-600 dark:text-[#94A3B8]">
+                    Hola, soy el asistente del portafolio. Pregúntame por la trayectoria, tecnologías, conocimientos o proyectos del titular.
+                </p>
+                <div class="flex flex-wrap gap-1.5">
+                    <button type="button" data-quick-prompt="Preséntame brevemente al titular del portafolio" class="px-2.5 py-1 rounded-md border border-slate-200 dark:border-[#1E2D3D] bg-slate-50 dark:bg-[#0B1118] text-slate-600 dark:text-[#94A3B8] hover:border-[#22A6BF] hover:text-[#22A6BF] font-mono text-[11px] font-medium transition-colors cursor-pointer">¿Quién es?</button>
+                    <button type="button" data-quick-prompt="¿Qué tecnologías maneja?" class="px-2.5 py-1 rounded-md border border-slate-200 dark:border-[#1E2D3D] bg-slate-50 dark:bg-[#0B1118] text-slate-600 dark:text-[#94A3B8] hover:border-[#22A6BF] hover:text-[#22A6BF] font-mono text-[11px] font-medium transition-colors cursor-pointer">Tecnologías</button>
+                    <button type="button" data-quick-prompt="Cuéntame sobre su experiencia laboral" class="px-2.5 py-1 rounded-md border border-slate-200 dark:border-[#1E2D3D] bg-slate-50 dark:bg-[#0B1118] text-slate-600 dark:text-[#94A3B8] hover:border-[#22A6BF] hover:text-[#22A6BF] font-mono text-[11px] font-medium transition-colors cursor-pointer">Experiencia</button>
+                    <button type="button" data-quick-prompt="¿Qué proyectos ha desarrollado?" class="px-2.5 py-1 rounded-md border border-slate-200 dark:border-[#1E2D3D] bg-slate-50 dark:bg-[#0B1118] text-slate-600 dark:text-[#94A3B8] hover:border-[#22A6BF] hover:text-[#22A6BF] font-mono text-[11px] font-medium transition-colors cursor-pointer">Proyectos</button>
+                </div>
+            </div>
+        </div>
+
+        <p id="jek-ia-chat-error" role="alert" class="hidden mx-4 mb-2 px-3 py-2 rounded-lg border border-amber-500/30 bg-amber-500/10 font-mono text-[11px] text-amber-600 dark:text-amber-400"></p>
+
+        <form id="jek-ia-chat-form" class="p-3 border-t border-slate-200 dark:border-[#1E2D3D] bg-slate-50 dark:bg-[#0B1118] flex items-center gap-2">
+            {% csrf_token %}
+            <label for="jek-ia-chat-input" class="sr-only">Escribe tu pregunta</label>
+            <input
+                id="jek-ia-chat-input"
+                type="text"
+                maxlength="600"
+                autocomplete="off"
+                placeholder="Pregunta sobre la hoja de vida o proyectos..."
+                class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 dark:border-[#1E2D3D] bg-white dark:bg-[#131C26] text-sm text-slate-900 dark:text-[#F1F5F9] placeholder:text-slate-400 dark:placeholder:text-[#94A3B8] focus:outline-none focus:border-[#22A6BF] focus:ring-2 focus:ring-[#22A6BF]/20 transition-colors"
+            >
+            <button id="jek-ia-send-btn" type="submit" aria-label="Enviar mensaje" class="p-2.5 rounded-xl bg-[#22A6BF] hover:bg-[#1B8599] text-white transition-colors shadow-xs cursor-pointer shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </button>
+        </form>
+    </section>
+
+    <!-- Lanzador flotante -->
+    <button
+        id="jek-ia-toggle-btn"
+        type="button"
+        aria-expanded="false"
+        aria-controls="jek-ia-chat-panel"
+        class="inline-flex items-center gap-2 px-4 py-3 rounded-full bg-[#22A6BF] hover:bg-[#1B8599] text-white font-mono text-xs font-semibold tracking-wide shadow-2xl transition-colors cursor-pointer"
+    >
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h8M8 14h5m-9 6l2.5-3H18a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v14z"/></svg>
+        <span>Asistente IA</span>
+    </button>
+</div>

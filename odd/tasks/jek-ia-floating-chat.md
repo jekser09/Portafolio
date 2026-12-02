@@ -1,4 +1,4 @@
-# Feature: App `jek_ia` — Asistente IA Flotante Persistente (Gemini / Google AI Studio) — PLANNED
+# Feature: App `jek_ia` — Asistente IA Flotante Persistente (Gemini / Google AI Studio) — COMPLETED
 
 - **Locator:** `odd/tasks/jek-ia-floating-chat.md`
 - **Engram Topic Key:** `architecture/jek-ia-floating-chat-gemini`
@@ -32,24 +32,32 @@ Construir el asistente conversacional `jek_ia` integrado con **Gemini (Google AI
 
 ## Checklist
 
-- [ ] **Fase 0 — Preparación y Configuración (`.env.template`, `portafolio/settings.py`, `pyproject.toml`):**
+- [x] **Fase 0 — Preparación y Configuración (`.env.template`, `portafolio/settings.py`, `pyproject.toml`):**
   - Definir `GEMINI_API_KEY` y `GEMINI_MODEL` en `.env.template` y cargarlas en `portafolio/settings.py`.
   - Instalar el SDK oficial de Gemini (`uv add google-genai`) y verificar `uv run python manage.py check`.
-- [ ] **Fase 1 — Selectores y Construcción de Contexto (`jek_ia/selectors.py`, `jek_ia/services.py`):**
+- [x] **Fase 1 — Selectores y Construcción de Contexto (`jek_ia/selectors.py`, `jek_ia/services.py`):**
   - Implementar `get_portfolio_ai_context()` reutilizando selectores optimizados de `curriculum` y `proyectos` sin consultas N+1.
   - Implementar `build_system_instruction(context)` para presentar al titular, responder sobre tecnologías, experiencia laboral, conocimientos/formación y proyectos visibles, respetando la frontera de privacidad.
-- [ ] **Fase 1B — Pruebas de Selectores y Contexto (`jek_ia/tests.py`):**
+- [x] **Fase 1B — Pruebas de Selectores y Contexto (`jek_ia/tests.py`):**
   - Proponer lista numerada de 4 puntos al usuario, esperar aprobación e implementar pruebas de aislamiento de privacidad y ausencia de N+1.
-- [ ] **Fase 2 — Cliente Gemini, Historial en Sesión y Rate Limiting (`jek_ia/services.py`):**
+- [x] **Fase 2 — Cliente Gemini, Historial en Sesión y Rate Limiting (`jek_ia/services.py`):**
   - Implementar gestión de historial en sesión (`get_session_chat_history`, `clear_session_chat_history`) con límite de turnos.
   - Implementar `send_chat_message()` con validación de entrada, *rate limiting* por sesión, llamada a Gemini con `system_instruction` e historial, y fallback elegante ante falta de `GEMINI_API_KEY` o fallo de API.
-- [ ] **Fase 2B — Pruebas Unitarias de Servicios (`jek_ia/tests.py`):**
+- [x] **Fase 2B — Pruebas Unitarias de Servicios (`jek_ia/tests.py`):**
   - Proponer lista numerada de 4 puntos al usuario, esperar aprobación e implementar pruebas con cliente Gemini mockeado (respuesta normal, persistencia/recorte de historial, rate limit excedido, error de API / API key ausente).
-- [ ] **Fase 3 — Endpoints HTTP Delgados (`jek_ia/views.py`, `jek_ia/urls.py`):**
+- [x] **Fase 3 — Endpoints HTTP Delgados (`jek_ia/views.py`, `jek_ia/urls.py`):**
   - Exponer endpoints JSON delgados sin ORM directo bajo `/chat/`: `GET /chat/history/`, `POST /chat/message/`, `POST /chat/reset/` con validación CSRF y códigos HTTP claros (`200`, `400`, `429`, `503`).
-- [ ] **Fase 3B — Pruebas de Integración HTTP (`jek_ia/tests.py`):**
+- [x] **Fase 3B — Pruebas de Integración HTTP (`jek_ia/tests.py`):**
   - Proponer lista numerada de 4 puntos al usuario, esperar aprobación e implementar pruebas de integración de los endpoints del widget.
-- [ ] **Fase 4 — Widget Flotante Global, JS (`defer`) y Tailwind CSS (`templates/base.html`, `jek_ia/templates/jek_ia/partials/chat_widget.html`, `jek_ia/static/jek_ia/js/chat_widget.js`, `static/css/output.css`):**
+- [x] **Fase 4 — Widget Flotante Global, JS (`defer`) y Tailwind CSS (`templates/base.html`, `jek_ia/templates/jek_ia/partials/chat_widget.html`, `jek_ia/static/jek_ia/js/chat_widget.js`, `static/css/output.css`):**
   - Integrar el partial del widget flotante en `templates/base.html` para que sea visible y persistente en todas las páginas, y ajustar el enlace de navegación `"Asistente IA"` para abrir el widget.
   - Implementar `chat_widget.js` con `defer` (sin `DOMContentLoaded`), estado abierto/cerrado, carga de historial de sesión, envío vía `fetch` con token `X-CSRFToken`, renderizado XSS-safe y chips de prompts rápidos.
   - Recompilar `static/css/output.css` con Tailwind `--minify`, validar `node --check`, `uv run ruff check --no-cache`, `uv run python manage.py check` y la suite completa `uv run python manage.py test`.
+
+## Verification Evidence
+
+- `node --check jek_ia/static/jek_ia/js/chat_widget.js` → Exit `0`.
+- `uv run python manage.py check` → `System check identified no issues (0 silenced).`
+- `uv run python manage.py test` → `Ran 48 tests` (`OK`).
+- `uv run ruff check --no-cache jek_ia/selectors.py jek_ia/services.py jek_ia/views.py jek_ia/urls.py jek_ia/tests.py` → `All checks passed!`.
+- Smoke test real contra Gemini (`send_chat_message`) → presentación del titular + stack real y rechazo cortés ante tema fuera de alcance.

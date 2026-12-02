@@ -37,9 +37,6 @@
                     <a href="/prodep/" class="px-3.5 py-2 rounded-lg font-mono text-xs font-medium whitespace-nowrap transition-colors border {% if '/prodep/' in request.path %}bg-[#22A6BF]/10 text-[#22A6BF] border-[#22A6BF]/30 font-semibold{% else %}border-transparent text-slate-600 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-[#F1F5F9] hover:bg-slate-100 dark:hover:bg-[#131C26]{% endif %}">
                         Proyectos
                     </a>
-                    <a href="/chat/" class="px-3.5 py-2 rounded-lg font-mono text-xs font-medium whitespace-nowrap transition-colors border {% if '/chat/' in request.path %}bg-[#22A6BF]/10 text-[#22A6BF] border-[#22A6BF]/30 font-semibold{% else %}border-transparent text-slate-600 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-[#F1F5F9] hover:bg-slate-100 dark:hover:bg-[#131C26]{% endif %}">
-                        Asistente IA
-                    </a>
                 </nav>
 
                 <!-- Control Global de Tema -->
@@ -56,8 +53,11 @@
         </main>
     </div>
 
+    {% include "jek_ia/partials/chat_widget.html" %}
+
     <!-- Scripts globales con defer -->
     <script defer src="{% static 'js/main.js' %}"></script>
+    <script defer src="{% static 'jek_ia/js/chat_widget.js' %}"></script>
     {% block extra_js %}{% endblock extra_js %}
 </body>
 </html>
