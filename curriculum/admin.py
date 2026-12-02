@@ -90,10 +90,11 @@ class ExperienceAdmin(admin.ModelAdmin):
         "end_date",
         "is_current",
         "is_visible",
+        "include_in_pdf",
         "order",
     )
-    list_filter = ("is_current", "is_visible", "company")
-    list_editable = ("is_visible", "order")
+    list_filter = ("is_current", "is_visible", "include_in_pdf", "company")
+    list_editable = ("is_visible", "include_in_pdf", "order")
     search_fields = ("role", "company")
     date_hierarchy = "start_date"
     inlines = (ExperienceHighlightInline,)

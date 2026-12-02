@@ -13,8 +13,8 @@ from .selectors import (
     get_active_profile,
     list_all_references_for_cv,
     list_education,
+    list_pdf_experiences,
     list_skill_categories_with_skills,
-    list_visible_experiences,
     list_web_visible_references,
 )
 
@@ -76,7 +76,7 @@ def build_full_cv_payload(*, include_all_references: bool = False) -> dict[str, 
     """
     profile = get_active_profile()
     skill_categories = list_skill_categories_with_skills()
-    experiences = list_visible_experiences()
+    experiences = list_pdf_experiences()
     education = list_education()
 
     if include_all_references:
@@ -123,6 +123,7 @@ def build_full_cv_payload(*, include_all_references: bool = False) -> dict[str, 
             "role": exp.role,
             "period": format_experience_period(exp),
             "is_current": exp.is_current,
+            "include_in_pdf": exp.include_in_pdf,
             "order": exp.order,
             "highlights": [
                 {

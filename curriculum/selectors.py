@@ -48,6 +48,23 @@ def list_skill_categories_with_skills() -> QuerySet[SkillCategory]:
     return SkillCategory.objects.prefetch_related(skills_prefetch).order_by("order", "name")
 
 
+def _list_experiences_with_highlights(*, only_pdf: bool = False) -> QuerySet[Experience]:
+    """Construye el QuerySet de experiencias visibles con logros pre-cargados."""
+    highlights_prefetch = Prefetch(
+        "highlights",
+        queryset=ExperienceHighlight.objects.order_by("order", "id"),
+    )
+    filters: dict[str, bool] = {"is_visible": True}
+    if only_pdf:
+        filters["include_in_pdf"] = True
+
+    return (
+        Experience.objects.filter(**filters)
+        .prefetch_related(highlights_prefetch)
+        .order_by("order", "-start_date")
+    )
+
+
 def list_visible_experiences() -> QuerySet[Experience]:
     """
     Obtiene todas las experiencias laborales marcadas como visibles.
@@ -58,15 +75,19 @@ def list_visible_experiences() -> QuerySet[Experience]:
     Returns:
         QuerySet de Experience con 'highlights' pre-cargados.
     """
-    highlights_prefetch = Prefetch(
-        "highlights",
-        queryset=ExperienceHighlight.objects.order_by("order", "id"),
-    )
-    return (
-        Experience.objects.filter(is_visible=True)
-        .prefetch_related(highlights_prefetch)
-        .order_by("order", "-start_date")
-    )
+    return _list_experiences_with_highlights(only_pdf=False)
+
+
+def list_pdf_experiences() -> QuerySet[Experience]:
+    """
+    Obtiene las experiencias visibles habilitadas para el CV descargable en PDF.
+
+    Pre-carga los logros asociados ordenados por 'order' evitando consultas N+1.
+
+    Returns:
+        QuerySet de Experience filtrado por is_visible=True e include_in_pdf=True.
+    """
+    return _list_experiences_with_highlights(only_pdf=True)
 
 
 def list_education() -> QuerySet[Education]:

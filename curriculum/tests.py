@@ -22,6 +22,7 @@ from .models import (
 )
 from .selectors import (
     get_cv_page_context,
+    list_pdf_experiences,
     list_visible_experiences,
     list_web_visible_references,
 )
@@ -235,6 +236,38 @@ class CurriculumSelectorsTest(TestCase):
             highlights = list(experiences[0].highlights.all())
             self.assertEqual(len(highlights), 2)
 
+    def test_list_pdf_experiences_excludes_non_pdf_and_avoids_n_plus_one(self) -> None:
+        """Verifica filtro include_in_pdf sin N+1 manteniendo las web en list_visible_experiences."""
+        exp_pdf = Experience.objects.create(
+            company="PACOS",
+            role="Dev",
+            start_date=date(2025, 1, 1),
+            is_visible=True,
+            include_in_pdf=True,
+            order=1,
+        )
+        ExperienceHighlight.objects.create(
+            experience=exp_pdf,
+            description="Logro incluido en PDF",
+            order=1,
+        )
+        Experience.objects.create(
+            company="SOLO WEB",
+            role="Soporte",
+            start_date=date(2022, 1, 1),
+            is_visible=True,
+            include_in_pdf=False,
+            order=2,
+        )
+
+        with self.assertNumQueries(2):
+            pdf_experiences = list(list_pdf_experiences())
+            self.assertEqual(len(pdf_experiences), 1)
+            self.assertEqual(pdf_experiences[0].company, "PACOS")
+            self.assertEqual(len(list(pdf_experiences[0].highlights.all())), 1)
+
+        self.assertEqual(len(list(list_visible_experiences())), 2)
+
     def test_list_web_visible_references_enforces_privacy(self) -> None:
         """Asegura que solo las referencias marcadas para web se listen en el selector público."""
         Reference.objects.create(
@@ -333,6 +366,25 @@ class CurriculumServicesTest(TestCase):
             payload["experiences"][0]["highlights"][0]["description"],
             "Desarrollo de ERP con Django.",
         )
+
+    def test_build_full_cv_payload_excludes_experiences_not_marked_for_pdf(
+        self,
+    ) -> None:
+        """Garantiza que build_full_cv_payload omita experiencias con include_in_pdf=False."""
+        Experience.objects.create(
+            company="EMPRESA SOLO WEB",
+            role="Rol Oculto En PDF",
+            start_date=date(2021, 1, 1),
+            is_visible=True,
+            include_in_pdf=False,
+            order=2,
+        )
+
+        payload = build_full_cv_payload()
+
+        self.assertEqual(len(payload["experiences"]), 1)
+        self.assertEqual(payload["experiences"][0]["id"], self.experience.id)
+        self.assertTrue(payload["experiences"][0]["include_in_pdf"])
 
     def test_filter_cv_payload_by_selection(self) -> None:
         """Valida la capacidad de recortar y personalizar el CV según la selección del usuario."""

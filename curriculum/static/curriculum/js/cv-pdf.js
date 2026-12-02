@@ -120,9 +120,11 @@ function cleanUrlDisplay(url) {
 /**
  * Construye un encabezado de sección con línea inferior sólida en azul marino.
  * @param {string} title - Título de la sección.
+ * @param {object} [options] - Opciones de densidad visual.
+ * @param {boolean} [options.compact=false] - Activa el perfil compacto para ATS 1 página.
  * @returns {object} Nodo de tabla compatible con pdfmake.
  */
-function buildSectionHeading(title) {
+function buildSectionHeading(title, { compact = false } = {}) {
   return {
     table: {
       widths: ["*"],
@@ -131,7 +133,7 @@ function buildSectionHeading(title) {
           {
             text: String(title || "").toUpperCase(),
             bold: true,
-            fontSize: 10.5,
+            fontSize: compact ? 9.5 : 10.5,
             color: PRIMARY_NAVY,
           },
         ],
@@ -144,88 +146,124 @@ function buildSectionHeading(title) {
       paddingLeft: () => 0,
       paddingRight: () => 0,
       paddingTop: () => 0,
-      paddingBottom: () => 3,
+      paddingBottom: () => (compact ? 2 : 3),
     },
-    margin: [0, 8, 0, 5],
+    margin: compact ? [0, 5, 0, 3] : [0, 8, 0, 5],
   };
+}
+
+/**
+ * Une ítems de contacto con separadores evitando saltos a mitad de palabra.
+ * @param {object[]} items - Elementos de contacto con `noWrap: true`.
+ * @returns {Array<object|string>} Arreglo de fragmentos de texto para pdfmake.
+ */
+function buildContactRow(items) {
+  const row = [];
+  items.forEach((item, index) => {
+    if (index > 0) {
+      row.push("  |  ");
+    }
+    row.push(item);
+  });
+  return row;
 }
 
 /**
  * Construye el banner superior del CV con nombre completo y enlaces de contacto.
  * @param {object} profile - Datos del perfil profesional.
+ * @param {object} [options] - Opciones de densidad visual.
+ * @param {boolean} [options.compact=false] - Activa el perfil compacto para ATS 1 página.
  * @returns {object} Nodo de tabla compatible con pdfmake.
  */
-function buildHeaderBanner(profile) {
+function buildHeaderBanner(profile, { compact = false } = {}) {
   const safeProfile = profile || {};
-  const contactItems = [];
+  const directItems = [];
+  const linkItems = [];
 
   const email = (safeProfile.email || "").trim();
   if (email) {
-    contactItems.push({
+    directItems.push({
       text: email,
       link: `mailto:${email}`,
       color: "#FFFFFF",
+      noWrap: true,
     });
   }
 
   const phone = (safeProfile.phone || "").trim();
   if (phone) {
-    contactItems.push({
+    directItems.push({
       text: phone,
       color: "#FFFFFF",
+      noWrap: true,
     });
   }
 
   const location = (safeProfile.location || "").trim();
   if (location) {
-    contactItems.push({
+    directItems.push({
       text: location,
       link: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`,
       color: "#FFFFFF",
+      noWrap: true,
     });
   }
 
   const githubUrl = (safeProfile.github_url || "").trim();
   if (githubUrl) {
-    contactItems.push({
+    linkItems.push({
       text: cleanUrlDisplay(githubUrl),
       link: githubUrl,
       color: "#FFFFFF",
+      noWrap: true,
     });
   }
 
   const linkedinUrl = (safeProfile.linkedin_url || "").trim();
   if (linkedinUrl) {
-    contactItems.push({
+    linkItems.push({
       text: cleanUrlDisplay(linkedinUrl),
       link: linkedinUrl,
       color: "#FFFFFF",
+      noWrap: true,
     });
   }
-
-  const contactLine = [];
-  contactItems.forEach((item, index) => {
-    if (index > 0) {
-      contactLine.push("  |  ");
-    }
-    contactLine.push(item);
-  });
 
   const cellStack = [
     {
       text: (safeProfile.full_name || "").toUpperCase(),
-      fontSize: 19,
+      fontSize: compact ? 16 : 18.5,
       bold: true,
       color: "#FFFFFF",
       alignment: "center",
-      margin: [0, 0, 0, 4],
+      margin: [0, 0, 0, compact ? 3 : 4],
     },
   ];
 
-  if (contactLine.length > 0) {
+  const totalItems = directItems.length + linkItems.length;
+  const contactFontSize = compact ? 8.4 : 8.8;
+
+  if (directItems.length > 0 && linkItems.length > 0 && totalItems >= 4) {
     cellStack.push({
-      text: contactLine,
-      fontSize: 9,
+      text: buildContactRow(directItems),
+      fontSize: contactFontSize,
+      lineHeight: 1.25,
+      color: "#FFFFFF",
+      alignment: "center",
+      margin: [0, 0, 0, 1.5],
+    });
+    cellStack.push({
+      text: buildContactRow(linkItems),
+      fontSize: contactFontSize,
+      lineHeight: 1.25,
+      color: "#FFFFFF",
+      alignment: "center",
+    });
+  } else if (totalItems > 0) {
+    cellStack.push({
+      text: buildContactRow([...directItems, ...linkItems]),
+      fontSize: contactFontSize,
+      lineHeight: 1.25,
       color: "#FFFFFF",
       alignment: "center",
     });
@@ -246,64 +284,118 @@ function buildHeaderBanner(profile) {
     layout: {
       hLineWidth: () => 0,
       vLineWidth: () => 0,
-      paddingLeft: () => 14,
-      paddingRight: () => 14,
-      paddingTop: () => 12,
-      paddingBottom: () => 12,
+      paddingLeft: () => (compact ? 12 : 14),
+      paddingRight: () => (compact ? 12 : 14),
+      paddingTop: () => (compact ? 8 : 12),
+      paddingBottom: () => (compact ? 8 : 12),
     },
-    margin: [0, 0, 0, 10],
+    margin: [0, 0, 0, compact ? 6 : 10],
   };
 }
 
 /**
  * Construye los bloques de párrafos justificados del perfil profesional.
  * @param {object} profile - Datos del perfil profesional.
+ * @param {object} [options] - Opciones de densidad visual.
+ * @param {boolean} [options.compact=false] - Activa el perfil compacto para ATS 1 página.
  * @returns {object[]} Arreglo de nodos de texto para pdfmake.
  */
-function buildProfileBlocks(profile) {
+function buildProfileBlocks(profile, { compact = false } = {}) {
   const paragraphs = splitNormalizedParagraphs(profile?.bio);
+  const lastSpacing = compact ? 1 : 2;
+  const betweenSpacing = compact ? 3 : 5;
 
   return paragraphs.map((paragraph, index) => ({
     text: paragraph,
     alignment: "justify",
-    fontSize: 9.5,
-    lineHeight: 1.25,
+    fontSize: compact ? 8.8 : 9.5,
+    lineHeight: compact ? 1.16 : 1.25,
     color: TEXT_BODY,
-    margin: [0, 0, 0, index < paragraphs.length - 1 ? 5 : 2],
+    margin: [0, 0, 0, index < paragraphs.length - 1 ? betweenSpacing : lastSpacing],
   }));
 }
 
 /**
  * Construye los bloques vectoriales de experiencia laboral y sus logros.
  * @param {object[]} experiences - Lista de experiencias laborales.
+ * @param {object} [options] - Opciones de densidad visual.
+ * @param {boolean} [options.compact=false] - Activa el perfil compacto para ATS 1 página.
  * @returns {object[]} Arreglo de nodos para pdfmake.
  */
-function buildExperienceBlocks(experiences) {
+function buildExperienceBlocks(experiences, { compact = false } = {}) {
   if (!Array.isArray(experiences)) {
     return [];
   }
 
   const blocks = [];
   experiences.forEach((exp) => {
-    const role = exp?.role || "";
-    const period = exp?.period || "";
-    const roleLine = period ? `${role} | ${period}` : role;
+    const role = (exp?.role || "").trim();
+    const company = (exp?.company || "").trim().toUpperCase();
+    const period = (exp?.period || "").trim();
 
-    blocks.push({
-      text: roleLine,
-      bold: true,
-      fontSize: 10,
-      color: TEXT_DARK,
-      margin: [0, 4, 0, 1],
-    });
+    if (compact) {
+      const headerParts = [];
+      if (role) {
+        headerParts.push({ text: role, bold: true, color: TEXT_DARK });
+      }
+      if (company) {
+        headerParts.push({
+          text: role ? ` — ${company}` : company,
+          bold: true,
+          color: PRIMARY_NAVY,
+        });
+      }
+      if (period) {
+        if (headerParts.length > 0) {
+          headerParts.push(" | ");
+        }
+        headerParts.push({
+          text: period,
+          bold: true,
+          color: TEXT_DARK,
+          noWrap: true,
+        });
+      }
 
-    blocks.push({
-      text: `Empresa: ${(exp?.company || "").toUpperCase()}`,
-      bold: true,
-      fontSize: 9.5,
-      color: PRIMARY_NAVY,
-      margin: [0, 0, 0, 3],
-    });
+      blocks.push({
+        text: headerParts,
+        fontSize: 9.1,
+        lineHeight: 1.15,
+        margin: [0, 3, 0, 1.5],
+      });
+    } else {
+      const roleParts = [];
+      if (role) {
+        roleParts.push({ text: role, bold: true, color: TEXT_DARK });
+      }
+      if (period) {
+        if (roleParts.length > 0) {
+          roleParts.push(" | ");
+        }
+        roleParts.push({
+          text: period,
+          bold: true,
+          color: TEXT_DARK,
+          noWrap: true,
+        });
+      }
+
+      blocks.push({
+        text: roleParts,
+        bold: true,
+        fontSize: 10,
+        color: TEXT_DARK,
+        margin: [0, 4, 0, 1],
+      });
+
+      blocks.push({
+        text: `Empresa: ${company}`,
+        bold: true,
+        fontSize: 9.5,
+        color: PRIMARY_NAVY,
+        margin: [0, 0, 0, 3],
+      });
+    }
 
     if (Array.isArray(exp?.highlights) && exp.highlights.length > 0) {
       const items = exp.highlights
@@ -313,11 +405,11 @@ function buildExperienceBlocks(experiences) {
       if (items.length > 0) {
         blocks.push({
           ul: items,
-          fontSize: 9.2,
-          lineHeight: 1.22,
+          fontSize: compact ? 8.6 : 9.2,
+          lineHeight: compact ? 1.15 : 1.22,
           alignment: "justify",
           color: TEXT_BODY,
-          margin: [0, 0, 0, 5],
+          margin: [0, 0, 0, compact ? 3 : 5],
         });
       }
     }
@@ -329,33 +421,67 @@ function buildExperienceBlocks(experiences) {
 /**
  * Construye los bloques de formación académica.
  * @param {object[]} education - Registros de educación.
+ * @param {object} [options] - Opciones de densidad visual.
+ * @param {boolean} [options.compact=false] - Activa el perfil compacto para ATS 1 página.
  * @returns {object[]} Arreglo de nodos para pdfmake.
  */
-function buildEducationBlocks(education) {
+function buildEducationBlocks(education, { compact = false } = {}) {
   if (!Array.isArray(education)) {
     return [];
   }
 
   const blocks = [];
   education.forEach((edu) => {
+    const degree = (edu?.degree || "").trim();
+    const institution = (edu?.institution || "").trim();
     const statusLabel = edu?.is_in_progress ? "En curso" : "Culminado";
     const yearValue = edu?.year_completed ? `${edu.year_completed} ` : "";
+    const statusText = `${yearValue}(${statusLabel})`;
 
-    blocks.push({
-      text: `${edu?.degree || ""} | ${yearValue}(${statusLabel})`,
-      bold: true,
-      fontSize: 9.5,
-      color: TEXT_DARK,
-      margin: [0, 3, 0, 1],
-    });
+    if (compact) {
+      const parts = [];
+      if (degree) {
+        parts.push({ text: degree, bold: true, color: TEXT_DARK });
+      }
+      if (institution) {
+        parts.push({
+          text: degree ? ` — ${institution}` : institution,
+          bold: true,
+          color: PRIMARY_NAVY,
+        });
+      }
+      parts.push(" | ");
+      parts.push({
+        text: statusText,
+        bold: true,
+        color: TEXT_DARK,
+        noWrap: true,
+      });
 
-    blocks.push({
-      text: edu?.institution || "",
-      bold: true,
-      fontSize: 9.2,
-      color: PRIMARY_NAVY,
-      margin: [0, 0, 0, 4],
-    });
+      blocks.push({
+        text: parts,
+        fontSize: 8.8,
+        lineHeight: 1.15,
+        margin: [0, 1.5, 0, 1.5],
+      });
+    } else {
+      blocks.push({
+        text: [
+          { text: `${degree} | `, bold: true, color: TEXT_DARK },
+          { text: statusText, bold: true, color: TEXT_DARK, noWrap: true },
+        ],
+        fontSize: 9.5,
+        margin: [0, 3, 0, 1],
+      });
+
+      blocks.push({
+        text: institution,
+        bold: true,
+        fontSize: 9.2,
+        color: PRIMARY_NAVY,
+        margin: [0, 0, 0, 4],
+      });
+    }
   });
 
   return blocks;
@@ -364,34 +490,77 @@ function buildEducationBlocks(education) {
 /**
  * Construye los bloques de referencias laborales.
  * @param {object[]} references - Referencias laborales visibles.
+ * @param {object} [options] - Opciones de densidad visual.
+ * @param {boolean} [options.compact=false] - Activa el perfil compacto para ATS 1 página.
  * @returns {object[]} Arreglo de nodos para pdfmake.
  */
-function buildReferencesBlocks(references) {
+function buildReferencesBlocks(references, { compact = false } = {}) {
   if (!Array.isArray(references) || references.length === 0) {
     return [];
   }
 
   const blocks = [];
   references.forEach((ref) => {
-    const name = ref?.name || "";
-    const phone = ref?.phone || "";
-    const headerLine = phone ? `${name} | ${phone}` : name;
+    const name = (ref?.name || "").trim();
+    const role = (ref?.role || "").trim();
+    const phone = (ref?.phone || "").trim();
 
-    blocks.push({
-      text: headerLine,
-      bold: true,
-      fontSize: 9.5,
-      color: TEXT_DARK,
-      margin: [0, 3, 0, 1],
-    });
+    if (compact) {
+      const parts = [];
+      if (name) {
+        parts.push({ text: name, bold: true, color: TEXT_DARK });
+      }
+      if (role) {
+        parts.push({
+          text: name ? ` — ${role}` : role,
+          bold: true,
+          color: PRIMARY_NAVY,
+        });
+      }
+      if (phone) {
+        if (parts.length > 0) {
+          parts.push(" | ");
+        }
+        parts.push({
+          text: phone,
+          bold: true,
+          color: TEXT_DARK,
+          noWrap: true,
+        });
+      }
 
-    blocks.push({
-      text: ref?.role || "",
-      bold: true,
-      fontSize: 9.2,
-      color: PRIMARY_NAVY,
-      margin: [0, 0, 0, 4],
-    });
+      blocks.push({
+        text: parts,
+        fontSize: 8.8,
+        lineHeight: 1.15,
+        margin: [0, 1.5, 0, 1.5],
+      });
+    } else {
+      const headerParts = [{ text: name, bold: true, color: TEXT_DARK }];
+      if (phone) {
+        headerParts.push(" | ");
+        headerParts.push({
+          text: phone,
+          bold: true,
+          color: TEXT_DARK,
+          noWrap: true,
+        });
+      }
+
+      blocks.push({
+        text: headerParts,
+        fontSize: 9.5,
+        margin: [0, 3, 0, 1],
+      });
+
+      blocks.push({
+        text: role,
+        bold: true,
+        fontSize: 9.2,
+        color: PRIMARY_NAVY,
+        margin: [0, 0, 0, 4],
+      });
+    }
   });
 
   return blocks;
@@ -430,36 +599,36 @@ function buildAtsDocDefinition(cvData) {
         color: TEXT_SKILLS,
       },
     ],
-    fontSize: 9.5,
-    lineHeight: 1.25,
-    margin: [0, 1.5, 0, 1.5],
+    fontSize: 8.7,
+    lineHeight: 1.15,
+    margin: [0, 1, 0, 1],
   }));
 
   const content = [
-    buildHeaderBanner(profile),
-    buildSectionHeading("PERFIL PROFESIONAL"),
-    ...buildProfileBlocks(profile),
-    buildSectionHeading("STACK TECNOLÓGICO"),
+    buildHeaderBanner(profile, { compact: true }),
+    buildSectionHeading("PERFIL PROFESIONAL", { compact: true }),
+    ...buildProfileBlocks(profile, { compact: true }),
+    buildSectionHeading("STACK TECNOLÓGICO", { compact: true }),
     ...stackBlocks,
-    buildSectionHeading("EXPERIENCIA LABORAL"),
-    ...buildExperienceBlocks(experiences),
-    buildSectionHeading("FORMACIÓN ACADÉMICA"),
-    ...buildEducationBlocks(education),
+    buildSectionHeading("EXPERIENCIA LABORAL", { compact: true }),
+    ...buildExperienceBlocks(experiences, { compact: true }),
+    buildSectionHeading("FORMACIÓN ACADÉMICA", { compact: true }),
+    ...buildEducationBlocks(education, { compact: true }),
   ];
 
   if (Array.isArray(references) && references.length > 0) {
     content.push(
-      buildSectionHeading("REFERENCIAS"),
-      ...buildReferencesBlocks(references)
+      buildSectionHeading("REFERENCIAS", { compact: true }),
+      ...buildReferencesBlocks(references, { compact: true })
     );
   }
 
   return {
     pageSize: "A4",
-    pageMargins: [36, 30, 36, 30],
+    pageMargins: [26, 20, 26, 20],
     defaultStyle: {
       font: "Roboto",
-      fontSize: 9.5,
+      fontSize: 8.8,
       color: TEXT_BODY,
     },
     content,
@@ -478,34 +647,20 @@ function buildTwoColDocDefinition(cvData) {
 
   const leftStack = [buildSectionHeading("STACK TECNOLÓGICO")];
 
-  if (nonEmptyCategories.length > 0) {
+  nonEmptyCategories.forEach((category) => {
     leftStack.push({
-      table: {
-        widths: [64, "*"],
-        body: nonEmptyCategories.map((category) => [
-          {
-            text: category.name,
-            bold: true,
-            fontSize: 8.5,
-            color: PRIMARY_NAVY,
-          },
-          {
-            text: category.skills.map((skill) => skill.name).join(", "),
-            fontSize: 8.5,
-            color: TEXT_SKILLS,
-          },
-        ]),
-      },
-      layout: {
-        hLineWidth: () => 0,
-        vLineWidth: () => 0,
-        paddingLeft: () => 0,
-        paddingRight: (col) => (col === 0 ? 4 : 0),
-        paddingTop: () => 2,
-        paddingBottom: () => 2,
-      },
+      text: [
+        { text: `${category.name}: `, bold: true, color: PRIMARY_NAVY },
+        {
+          text: category.skills.map((skill) => skill.name).join(", "),
+          color: TEXT_SKILLS,
+        },
+      ],
+      fontSize: 8.4,
+      lineHeight: 1.2,
+      margin: [0, 1.5, 0, 1.5],
     });
-  }
+  });
 
   leftStack.push(
     buildSectionHeading("FORMACIÓN ACADÉMICA"),

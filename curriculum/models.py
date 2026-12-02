@@ -184,6 +184,7 @@ class Experience(TimeStampedModel):
         end_date: Fecha de finalización (dejar vacío si es el empleo actual).
         is_current: Indica si es el trabajo actual.
         is_visible: Permite ocultar temporalmente la experiencia sin borrarla.
+        include_in_pdf: Define si se incluye en el CV descargable en PDF.
         order: Orden de despliegue en CV y web (usualmente cronológico inverso).
     """
 
@@ -212,6 +213,11 @@ class Experience(TimeStampedModel):
         default=True,
         verbose_name="¿Visible?",
         help_text="Define si se muestra en la web pública.",
+    )
+    include_in_pdf = models.BooleanField(
+        default=True,
+        verbose_name="¿Incluir en PDF?",
+        help_text="Define si esta experiencia se incluye en el CV descargable en PDF.",
     )
     order = models.PositiveSmallIntegerField(
         default=0,
