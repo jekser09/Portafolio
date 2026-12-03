@@ -1,27 +1,22 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Proyectos &amp; Casos de Estudio — Portafolio Profesional{% endblock title %}
+{% block title %}Proyectos y Estudios — Portafolio Profesional{% endblock title %}
 
 {% block content %}
-<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12 space-y-8">
+<div class="w-full px-4 sm:px-6 lg:px-8 xl:px-10 py-6 md:py-8 space-y-6">
 
     <!-- =======================================================================
          ENCABEZADO EDITORIAL DEL CATÁLOGO
          ======================================================================= -->
     <section aria-labelledby="projects-page-heading" class="rounded-2xl border border-slate-200 dark:border-[#1E2D3D] bg-white dark:bg-[#131C26] p-6 sm:p-8 shadow-xs transition-colors">
         <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-6">
-            <div class="space-y-3 max-w-3xl">
-                <div class="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-widest text-[#22A6BF]">
-                    <span class="w-2 h-2 rounded-xs bg-[#22A6BF]" aria-hidden="true"></span>
-                    <span>Catálogo Técnico // Soluciones</span>
-                </div>
+            <div class="space-y-3 max-w-4xl">
                 <h1 id="projects-page-heading" class="font-heading text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-[#F1F5F9]">
-                    Proyectos &amp; Casos de Estudio
+                    Proyectos y Estudios
                 </h1>
                 <p class="text-sm sm:text-base leading-relaxed text-slate-600 dark:text-[#94A3B8]">
-                    Soluciones organizadas por dominio funcional, stack tecnológico y tipo de entregable:
-                    aplicaciones web con previsualización en vivo, APIs documentadas con enfoque Zero-Exposure y herramientas desktop.
+                    Espacio de proyectos donde puedes revisar la vista previa o demo en vivo, el stack tecnológico, la documentación técnica y el repositorio disponible de cada solución.
                 </p>
             </div>
 
@@ -120,7 +115,7 @@
          ======================================================================= -->
     {% if projects %}
     <section aria-label="Listado de proyectos">
-        <div id="projects-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
+        <div id="projects-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
             {% for project in projects %}
             <article
                 data-project-card

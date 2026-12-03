@@ -2,7 +2,7 @@
 URL configuration for portafolio project.
 
 Prefijos de rutas por app:
-- /         -> Redirección hacia /CV/ (portafolio principal)
+- /         -> Redirección hacia /prodep/ (portafolio de proyectos)
 - /chat/    -> jek_ia
 - /CV/      -> curriculum
 - /prodep/  -> proyectos

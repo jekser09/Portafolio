@@ -11,7 +11,7 @@ Consolidar todas las correcciones finales detectadas en las pruebas manuales de 
 
 ## Checklist
 
-- [x] **Ruta raíz `/` (`portafolio/urls.py`):** Configurada redirección temporal (`302`) hacia `curriculum:cv_detail` (`/CV/`) mediante `RedirectView` (`name="home"`).
+- [x] **Ruta raíz `/` (`portafolio/urls.py`):** Configurada redirección temporal (`302`) hacia `proyectos:catalog` (`/prodep/`) mediante `RedirectView` (`name="home"`).
 - [x] **Limpieza técnica y linting global (`uv run ruff check --no-cache .`):** Eliminados imports boilerplate sin usar en `jek_ia/admin.py` y `jek_ia/models.py`, excluidas las migraciones auto-generadas en `pyproject.toml` y formateado todo el código Python con Ruff.
 - [ ] **Correcciones UX/UI y funcionales (auditoría manual):** Registrar y resolver cada ajuste que surja al probar `/CV/`, `/prodep/`, PDF (`pdfmake`), Django Admin y el widget `jek_ia`.
 - [ ] **Contenido de exhibición en Admin:** Cargar este mismo Portafolio como proyecto destacado en `/prodep/` (`is_featured=True`, `is_embeddable=False`, documentación Markdown de ADRs) para que también alimente al asistente IA.

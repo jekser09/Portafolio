@@ -453,12 +453,12 @@ class CurriculumServicesTest(TestCase):
 class RootRedirectViewTests(TestCase):
     """Pruebas de integración para la redirección de la ruta raíz del sitio."""
 
-    def test_root_url_redirects_to_cv_detail(self) -> None:
-        """Verifica que GET / redirija (302) hacia /CV/ con destino 200 OK."""
+    def test_root_url_redirects_to_projects_catalog(self) -> None:
+        """Verifica que GET / redirija (302) hacia /prodep/ con destino 200 OK."""
         response = self.client.get(reverse("home"))
         self.assertRedirects(
             response,
-            reverse("curriculum:cv_detail"),
+            reverse("proyectos:catalog"),
             status_code=302,
             target_status_code=200,
         )
